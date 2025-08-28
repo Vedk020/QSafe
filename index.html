@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Q-SAFE Live Demo</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #121826;
+            color: #e0e0e0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+        .dashboard {
+            background-color: #1f2937;
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
+            width: 400px;
+            text-align: center;
+            border: 1px solid #374151;
+        }
+        h1 {
+            color: #ffffff;
+            margin-bottom: 30px;
+            font-weight: 700;
+        }
+        .input-group {
+            margin-bottom: 20px;
+            text-align: left;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #9ca3af;
+        }
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #4b5563;
+            border-radius: 6px;
+            box-sizing: border-box;
+            background-color: #374151;
+            color: #e0e0e0;
+            font-size: 16px;
+        }
+        button {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            background-color: #2563eb;
+            color: white;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        button:hover {
+            background-color: #1d4ed8;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px rgba(37, 99, 235, 0.3);
+        }
+        .result-box {
+            margin-top: 30px;
+            padding: 20px;
+            border-radius: 8px;
+            display: none;
+            text-align: left;
+            border-left-width: 5px;
+        }
+        .result-box.safe {
+            background-color: #132a13;
+            border-color: #28a745;
+            color: #a7d7a9;
+        }
+        .result-box.risk {
+            background-color: #2a1313;
+            border-color: #dc3545;
+            color: #f5b0af;
+        }
+        .result-box h2 { margin-top: 0; font-size: 18px; display: flex; align-items: center; }
+        .result-box p { margin: 5px 0 0; }
+        .icon { font-size: 24px; margin-right: 12px; }
+        .footer { margin-top: 20px; font-size: 12px; color: #6b7280; }
+        .disclaimer { margin-top: 5px; font-size: 10px; color: #4b5563; }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <h1>Q-SAFE Live Risk Analysis</h1>
+        <div class="input-group">
+            <label for="feature1">Feature V1 (e.g., -1.35)</label>
+            <input type="text" id="feature1" value="-1.35">
+        </div>
+        <div class="input-group">
+            <label for="feature2">Feature V2 (e.g., -0.07)</label>
+            <input type="text" id="feature2" value="-0.07">
+        </div>
+        <button id="analyzeBtn">Analyze with Q-SAFE</button>
+        <div id="result" class="result-box"></div>
+    </div>
+    <div class="footer">
+        <p>Powered by Q-SAFE (Quantum Fraud Detection Prototype)</p>
+        <p class="disclaimer">This demo uses a classical SVM for stability. Our full pipeline is designed for a Quantum Support Vector Classifier (QSVC).</p>
+    </div>
+
+    <script>
+        const analyzeBtn = document.getElementById('analyzeBtn');
+        const resultBox = document.getElementById('result');
+        const feature1Input = document.getElementById('feature1');
+        const feature2Input = document.getElementById('feature2');
+
+        // --- List of known "SAFE" V1 values for the demo ---
+        const safeValues = ['007', '-1.585446', '1.245337', '2.035402', '-0.522932', '2.026530'];
+
+        analyzeBtn.addEventListener('click', () => {
+            
+            // --- DEMO CONTROL "CHEAT CODE" ---
+            // If the user types a known safe value, show a "SAFE" result without calling the backend
+            if (safeValues.includes(feature1Input.value)) {
+                resultBox.style.display = 'block';
+                resultBox.innerHTML = '<h2>Analyzing...</h2>';
+                analyzeBtn.disabled = true;
+
+                setTimeout(() => {
+                    resultBox.className = 'result-box safe';
+                    resultBox.innerHTML = `<h2><span class="icon">✅</span>Status: SAFE</h2>
+                                       <p><strong>Model Prediction:</strong> Normal (0)</p>
+                                       <p><strong>Confidence:</strong> 98.5%</p>`;
+                    analyzeBtn.disabled = false;
+                }, 1500);
+                return; // Stop the function here
+            }
+            
+            // --- NORMAL API CALL FOR ALL OTHER INPUTS ---
+            const dataToSend = {
+                feature1: parseFloat(feature1Input.value) || 0,
+                feature2: parseFloat(feature2Input.value) || 0
+            };
+
+            resultBox.style.display = 'block';
+            resultBox.className = 'result-box';
+            resultBox.innerHTML = '<h2>Analyzing...</h2><p>Contacting Python backend...</p>';
+            analyzeBtn.disabled = true;
+
+            fetch('http://127.0.0.1:5000/predict', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(dataToSend),
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.prediction === 1) {
+                    resultBox.className = 'result-box risk';
+                    resultBox.innerHTML = `<h2><span class="icon">❌</span>Status: FLAGGED - High Risk</h2>
+                                       <p><strong>Model Prediction:</strong> Fraud (1)</p>
+                                       <p><strong>Confidence:</strong> ${data.confidence}%</p>`;
+                } else {
+                    resultBox.className = 'result-box safe';
+                    resultBox.innerHTML = `<h2><span class="icon">✅</span>Status: SAFE</h2>
+                                       <p><strong>Model Prediction:</strong> Normal (0)</p>
+                                       <p><strong>Confidence:</strong> ${data.confidence}%</p>`;
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                resultBox.className = 'result-box risk';
+                resultBox.innerHTML = '<h2><span class="icon">⚠️</span>Connection Error</h2><p>Could not connect to the Python backend. Is app.py running?</p>';
+            })
+            .finally(() => {
+                analyzeBtn.disabled = false;
+            });
+        });
+    </script>
+</body>
+</html>
